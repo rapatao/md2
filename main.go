@@ -17,6 +17,18 @@
 //
 // With -stdout the converted result is written to standard output instead of a
 // file (single format only); pass -o as well to also write the file.
+//
+// With -serve the inputs are served over HTTP on the loopback address at an
+// OS-assigned port instead of being written to files; the server runs until
+// interrupted (Ctrl-C). The root page groups inputs under their directory
+// headings, with one row per input and a link per registered format at
+// /<name>.<format>, where name is the cleaned input path with sub-directories
+// and the extension preserved; a route converts its
+// document on demand at request time, so a browser refresh picks up edits.
+// Files and directories may be mixed. With exactly one input and one -f format
+// that route opens on launch instead of the pick page. -serve cannot be
+// combined with -o, -stdout, or -per-file, cannot read stdin (-), rejects a
+// comma-separated -f list, and allows -f only with a single input.
 package main
 
 import (

@@ -120,6 +120,11 @@ md2 -f pdf -o manual.pdf docs/  # merge every docs/*.md, sorted, into one docume
 md2 -f html -per-file docs/     # convert each docs/*.md to its own .html
 md2 -f pdf -o book.pdf -recursive docs/  # merge docs/ and its sub-folders
 curl -s https://example.com/readme.md | md2 -f html -o out.html -  # read markdown from stdin
+md2 -serve input.md            # serve input.md over HTTP
+md2 -serve -f html input.md    # open the html view directly on launch
+md2 -serve docs/               # serve every docs/*.md
+md2 -serve -recursive docs/    # serve docs/ and its sub-folders
+md2 -serve intro.md docs/      # serve files and directories mixed
 ```
 
 Pass `-` as the input to read markdown from stdin (the symmetric complement to
@@ -140,6 +145,7 @@ Flags:
 - `-css` (HTML output and the browser-rendered PDF fallback only — **not** the pure-Go PDF path) path to a CSS file whose contents are appended after the built-in stylesheet, so it can override or extend the defaults via normal CSS cascade rules. Local `@import`s inside it are resolved and inlined recursively (relative to the importing file's directory), so the output stays self-contained; remote `@import url(https://...)`s are left as-is for the browser to fetch. Since the pure-Go PDF renderer has no CSS support, passing `-css` with `-f pdf` forces the headless-browser engine, requiring a browser.
 - `-per-file` with multiple inputs (several files, or a directory) convert each to its own output next to its source instead of merging into one document. Cannot be combined with `-o`/`-stdout` (which name a single destination).
 - `-recursive` when the input is a directory, also pick up `.md` files in sub-directories, ordered folder by folder (a folder's own files first, then its sub-folders). Default: top-level `*.md` only.
+- `-serve` serve the input documents over HTTP on a loopback port instead of writing files (cannot be combined with -o/-stdout/-per-file; -f takes a single format). See [Serve](#serve).
 - `-author` document author metadata: EPUB `dc:creator`, HTML `<meta name="author">`, PDF author.
 - `-title` document title metadata (EPUB `dc:title`, HTML `<title>`, PDF title); defaults to the document's first heading.
 - `-stdout` write the converted result to standard output instead of a file, for piping into other tools. Single format only. With `-o` it also writes the file.
@@ -302,6 +308,29 @@ files `01-intro.md`, `02-setup.md` gives a predictable merge order. A directory
 with no `.md` files is an error. The input must be *either* a single directory
 *or* a list of files, not a mix.
 
+### Serve
+
+Pass `-serve` to serve the input documents over HTTP instead of writing files.
+The server binds to the loopback address (`127.0.0.1`) on an OS-assigned port,
+prints the URL on startup, and runs until interrupted (Ctrl-C).
+
+The root page is a pick list grouped under directory headings, with one row
+per input file and one link per registered format. Each link points at `/<name>.<format>`, where `<name>` is the
+input path cleaned with any leading `/` removed: sub-directories are preserved
+and the file extension is kept. A route converts its document on demand,
+reading the source at request time, so refreshing the page picks up edits to
+the markdown.
+
+Unlike file output, serve mode accepts files and directories mixed in the same
+command. Directories are expanded top-level only, or across the whole tree with
+`-recursive`, and inputs that clean to the same name are served once. With
+exactly one input and one `-f` format, md2 opens that format's route directly on
+launch instead of the pick page.
+
+Serve mode rejects combinations it cannot support: `-o`, `-stdout`,
+`-per-file`, reading markdown from stdin (`-`), a comma-separated `-f` list,
+and `-f` with more than one input.
+
 ## Supported formats
 
 | Format | Extension | Engine |
@@ -347,6 +376,7 @@ main.go                       thin entry point: resolve version, call cli.Run
 internal/cli/
   cli.go                      arg parsing, format/render resolution, I/O orchestration
   flags.go                    flag set definition
+  serve.go                    HTTP serve mode: pick page, on-demand conversion, loopback listener
 internal/converter/
   converter.go                Converter interface + format registry
   pdf/pdf.go                  markdown -> PDF: pure-Go first, browser fallback
