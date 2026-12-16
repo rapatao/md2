@@ -47,6 +47,9 @@ func Run(args []string, version string, stdin io.Reader, stdoutWriter io.Writer)
 		fs.Usage()
 		return fmt.Errorf("expected at least one input file, got %d", len(inputs))
 	}
+	if o.serve {
+		return runServe(&o, inputs)
+	}
 	inputs, err := expandDir(inputs, o.recursive)
 	if err != nil {
 		return err

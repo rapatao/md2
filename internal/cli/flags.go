@@ -27,6 +27,7 @@ type options struct {
 	stdout            bool
 	perFile           bool
 	recursive         bool
+	serve             bool
 	showVersion       bool
 	docAuthor         string
 	docTitle          string
@@ -47,11 +48,12 @@ func newFlagSet(o *options) *flag.FlagSet {
 	fs.BoolVar(&o.stdout, "stdout", false, "write the converted result to standard output instead of a file (single format only; also writes a file when -o is given)")
 	fs.BoolVar(&o.perFile, "per-file", false, "with multiple inputs (or a directory), convert each to its own output next to its source instead of merging (cannot be combined with -o/-stdout)")
 	fs.BoolVar(&o.recursive, "recursive", false, "when the input is a directory, also pick up .md files in sub-directories (folder by folder)")
+	fs.BoolVar(&o.serve, "serve", false, "serve the input documents over HTTP on a loopback port instead of writing files (cannot be combined with -o/-stdout/-per-file; -f takes a single format)")
 	fs.StringVar(&o.docAuthor, "author", "", "document author metadata (EPUB dc:creator, HTML/PDF author)")
 	fs.StringVar(&o.docTitle, "title", "", "document title metadata (EPUB/HTML/PDF); defaults to the first heading")
 	fs.BoolVar(&o.showVersion, "version", false, "print version and exit")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: md2 [-o output] [-f format] [-render diagrams] [-flatten] [-user-agent ua] [-keep-diagram-source] [-css file] [-plantuml-server url] [-stdout] [-per-file] [-recursive] input.md [input2.md ...] | dir/")
+		fmt.Fprintln(os.Stderr, "Usage: md2 [-o output] [-f format] [-render diagrams] [-flatten] [-user-agent ua] [-keep-diagram-source] [-css file] [-plantuml-server url] [-stdout] [-per-file] [-recursive] [-serve] input.md [input2.md ...] | dir/")
 		fs.PrintDefaults()
 	}
 	return fs
