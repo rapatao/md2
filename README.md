@@ -11,6 +11,7 @@ Currently supported:
 - **Plain text** (`.txt`)
 - **EPUB** (`.epub`) — EPUB3 ebook (validates with epubcheck). Shares the HTML renderer, so syntax-highlighted code carries over, and the stylesheet has a `prefers-color-scheme: dark` variant for readers' dark mode. Diagrams (Mermaid, D2, PlantUML) are inlined as SVG in a **light and a dark theme**, toggled by the reader's color scheme, so they stay legible in both (Mermaid needs a browser at convert time, like the PDF diagram path). A navigation TOC is built from the document's headings; `dc:title`/`dc:creator` come from `-title`/`-author`. Local images are packaged into the archive
 - **DOCX** (`.docx`) — Word document, hand-built Office Open XML (pure Go, no new dependency). Named heading styles drive Word's Navigation pane / auto-TOC; native list numbering; GFM tables, blockquotes, thematic breaks; bold/italic/inline-code and hyperlinks; local images embedded as sized inline drawings; syntax-highlighted code as a bordered, shaded paragraph (chroma github theme). Diagrams (`-render`) are rasterized to embedded PNGs via a headless browser, falling back to a code block without one. Title/author metadata comes from `-title`/`-author`
+- **ODT** (`.odt`) — editable OpenDocument Text for LibreOffice Writer. Headings, lists, tables, code blocks, links and inline formatting use native document elements. Tables inside list items use tab-separated rows. Images use their alt text and diagram fences stay as code.
 
 ## Install
 
@@ -108,6 +109,7 @@ md2 -f html input.md          # writes input.html
 md2 -f txt input.md           # writes input.txt (plain text)
 md2 -f epub input.md          # writes input.epub (EPUB3 ebook)
 md2 -f docx input.md          # writes input.docx (Word document)
+md2 -f odt input.md           # writes input.odt (OpenDocument Text)
 md2 -f epub -author "Jane Doe" -title "My Manual" input.md  # set title/author metadata (any format)
 md2 -f pdf,html input.md      # writes input.pdf and input.html
 md2 -f html -render mermaid -flatten input.md  # self-contained html, diagrams pre-drawn as svg
@@ -146,8 +148,8 @@ Flags:
 - `-per-file` with multiple inputs (several files, or a directory) convert each to its own output next to its source instead of merging into one document. Cannot be combined with `-o`/`-stdout` (which name a single destination).
 - `-recursive` when the input is a directory, also pick up `.md` files in sub-directories, ordered folder by folder (a folder's own files first, then its sub-folders). Default: top-level `*.md` only.
 - `-serve` serve the input documents over HTTP on a loopback port instead of writing files (cannot be combined with -o/-stdout/-per-file; -f takes a single format). See [Serve](#serve).
-- `-author` document author metadata: EPUB `dc:creator`, HTML `<meta name="author">`, PDF author.
-- `-title` document title metadata (EPUB `dc:title`, HTML `<title>`, PDF title); defaults to the document's first heading.
+- `-author` sets the author metadata in EPUB, DOCX, ODT, HTML and PDF.
+- `-title` sets the title in EPUB, DOCX, ODT, HTML and PDF. It defaults to the first heading.
 - `-stdout` write the converted result to standard output instead of a file, for piping into other tools. Single format only. With `-o` it also writes the file.
 - `-allow-download` authorize downloading Chromium for the browser renderer without prompting (useful in CI).
 - `-version` print the version and exit.
@@ -340,6 +342,7 @@ and `-f` with more than one input.
 | `txt`  | `.txt`    | goldmark AST walker, markup stripped, structure kept |
 | `epub` | `.epub`   | stdlib `archive/zip` EPUB3 container (pure Go); chapter shares the HTML pipeline; per-heading nested TOC; local images packaged; light/dark diagram variants |
 | `docx` | `.docx`   | stdlib `archive/zip` OOXML package (pure Go); goldmark AST → WordprocessingML; named heading styles (Navigation pane), native list numbering, tables, syntax-highlighted code in a bordered box (chroma `github` colors as run colors), local images embedded; enabled diagrams (`-render`) rasterized to embedded PNGs via headless browser |
+| `odt`  | `.odt`    | goldmark AST → OpenDocument Text 1.2, packaged with `archive/zip` (pure Go) |
 
 ## Adding a format
 
@@ -387,6 +390,7 @@ internal/converter/
   text/text.go                markdown -> plain text (AST walker)
   epub/epub.go                markdown -> EPUB3 ebook (stdlib archive/zip)
   docx/docx.go                markdown -> Word .docx (OOXML, stdlib archive/zip)
+  odt/odt.go                  markdown -> OpenDocument Text (.odt)
   chrome/chrome.go            HTML -> PDF / diagram capture via headless browser (chromedp)
   chrome/browser.go           find an installed browser, or download chrome-headless-shell (with consent)
 internal/css/                 -css load, @import inlining, append to stylesheet

@@ -146,6 +146,8 @@ func contentType(format string) string {
 		return "application/epub+zip"
 	case "docx":
 		return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	case "odt":
+		return "application/vnd.oasis.opendocument.text"
 	default:
 		return "application/octet-stream"
 	}
