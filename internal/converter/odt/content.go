@@ -118,7 +118,15 @@ func (r *renderer) node(n ast.Node) {
 // the item as paragraphs with tab stops between the cells.
 func (r *renderer) tableInList(t *east.Table) {
 	for row := t.FirstChild(); row != nil; row = row.NextSibling() {
-		r.WriteString("<text:p>")
+		// Both goldmark's header and body rows contain cells directly.
+		switch row.(type) {
+		case *east.TableHeader:
+			r.WriteString(`<text:p text:style-name="TableHeading">`)
+		case *east.TableRow:
+			r.WriteString("<text:p>")
+		default:
+			continue
+		}
 		for c := row.FirstChild(); c != nil; c = c.NextSibling() {
 			if c != row.FirstChild() {
 				r.WriteString("<text:tab/>")
@@ -146,7 +154,7 @@ func (r *renderer) inline(n ast.Node) {
 		_ = xml.EscapeText(&r.Builder, t.Value)
 	case *ast.Emphasis:
 		style := "Italic"
-		if t.Level == 2 {
+		if t.Level >= 2 {
 			style = "Bold"
 		}
 		r.wrap(n, `<text:span text:style-name="`+style+`">`, "</text:span>")
@@ -155,7 +163,15 @@ func (r *renderer) inline(n ast.Node) {
 	case *ast.CodeSpan:
 		r.WriteString(`<text:span text:style-name="Code">`)
 		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
-			value := string(c.(*ast.Text).Segment.Value(r.src))
+			var value string
+			switch child := c.(type) {
+			case *ast.Text:
+				value = string(child.Segment.Value(r.src))
+			case *ast.String:
+				value = string(child.Value)
+			default:
+				continue
+			}
 			if strings.HasSuffix(value, "\n") {
 				value = strings.TrimRight(value, "\r\n") + " "
 			}

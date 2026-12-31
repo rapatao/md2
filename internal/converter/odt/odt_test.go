@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/rapatao/md2/internal/converter"
 	"github.com/rapatao/md2/internal/converter/html"
+	"github.com/yuin/goldmark/ast"
 )
 
 func readODT(t *testing.T, md string) map[string]string {
@@ -81,12 +83,25 @@ func TestPackage(t *testing.T) {
 	}
 }
 
+type rejectingWriter struct{ data []byte }
+
+func (w *rejectingWriter) Write(p []byte) (int, error) {
+	w.data = bytes.Clone(p)
+	return 0, io.ErrClosedPipe
+}
+
 func TestWriteError(t *testing.T) {
-	reader, writer := io.Pipe()
-	reader.Close()
-	defer writer.Close()
-	if err := (Converter{}).Convert(nil, writer); !errors.Is(err, io.ErrClosedPipe) {
+	// Use enough distinct lines to exceed the ZIP writer's internal buffer.
+	var src bytes.Buffer
+	for i := range 3000 {
+		fmt.Fprintln(&src, i)
+	}
+	var w rejectingWriter
+	if err := (Converter{}).Convert(src.Bytes(), &w); !errors.Is(err, io.ErrClosedPipe) {
 		t.Errorf("Convert to closed pipe = %v", err)
+	}
+	if _, err := zip.NewReader(bytes.NewReader(w.data), int64(len(w.data))); err != nil {
+		t.Errorf("expected a complete ZIP on the first write: %v", err)
 	}
 }
 
@@ -105,8 +120,27 @@ func TestMetadata(t *testing.T) {
 func TestTableInList(t *testing.T) {
 	// ODF only allows paragraphs, headings and lists inside a list item.
 	content := readODT(t, "- costs\n\n  | A | B |\n  |---|---|\n  | x | y |\n")["content.xml"]
-	if strings.Contains(content, "<table:table ") || !strings.Contains(content, "A<text:tab/>B") || !strings.Contains(content, "x<text:tab/>y") {
+	if strings.Contains(content, "<table:table ") ||
+		!strings.Contains(content, `<text:p text:style-name="TableHeading">A<text:tab/>B</text:p>`) ||
+		!strings.Contains(content, "<text:p>x<text:tab/>y</text:p>") {
 		t.Errorf("expected tab-separated rows inside the list: %s", content)
+	}
+}
+
+func TestTransformedInlineNodes(t *testing.T) {
+	var r renderer
+	em := ast.NewEmphasis(3)
+	em.AppendChild(em, ast.NewString([]byte("strong")))
+	r.inline(em)
+	if !strings.Contains(r.String(), `text:style-name="Bold">strong`) {
+		t.Errorf("expected strong emphasis: %s", r.String())
+	}
+
+	code := ast.NewCodeSpan()
+	code.AppendChild(code, ast.NewString([]byte("x  < y")))
+	r.inline(code)
+	if !strings.Contains(r.String(), `text:style-name="Code">x<text:s text:c="2"/>&lt; y`) {
+		t.Errorf("expected escaped inline code: %s", r.String())
 	}
 }
 

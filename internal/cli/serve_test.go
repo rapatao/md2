@@ -399,6 +399,7 @@ func TestServeHandler(t *testing.T) {
 		"pdf":  "application/pdf",
 		"epub": "application/epub+zip",
 		"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		"odt":  "application/vnd.oasis.opendocument.text",
 		"x":    "application/octet-stream",
 	}
 	for format, want := range wantCT {

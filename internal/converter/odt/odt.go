@@ -3,6 +3,7 @@ package odt
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/xml"
 	"hash/crc32"
 	"io"
@@ -20,7 +21,8 @@ type Converter struct{}
 const mediaType = "application/vnd.oasis.opendocument.text"
 
 func (Converter) Convert(src []byte, w io.Writer) error {
-	zw := zip.NewWriter(w)
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
 	// The first entry must be stored with no extra fields. LibreOffice
 	// needs its size in the local header, not a trailing data descriptor.
 	const size = uint64(len(mediaType))
@@ -53,7 +55,11 @@ func (Converter) Convert(src []byte, w io.Writer) error {
 			return err
 		}
 	}
-	return zw.Close()
+	if err := zw.Close(); err != nil {
+		return err
+	}
+	_, err = buf.WriteTo(w)
+	return err
 }
 
 const manifest = xml.Header + `<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
