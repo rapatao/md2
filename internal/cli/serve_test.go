@@ -310,6 +310,11 @@ func TestServeHandler(t *testing.T) {
 		t.Errorf("txt body missing content")
 	}
 
+	rec = get("/one.md.odt")
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/vnd.oasis.opendocument.text" || !strings.HasPrefix(rec.Body.String(), "PK") {
+		t.Errorf("ODT response: status %d, content type %q, size %d", rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
+	}
+
 	rec = get("/img/doc.md.html")
 	if rec.Code != 200 {
 		t.Fatalf("GET img doc status = %d", rec.Code)
@@ -394,6 +399,7 @@ func TestServeHandler(t *testing.T) {
 		"pdf":  "application/pdf",
 		"epub": "application/epub+zip",
 		"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		"odt":  "application/vnd.oasis.opendocument.text",
 		"x":    "application/octet-stream",
 	}
 	for format, want := range wantCT {

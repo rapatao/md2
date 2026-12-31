@@ -17,6 +17,7 @@ import (
 	// Register the remaining output formats via their init funcs.
 	_ "github.com/rapatao/md2/internal/converter/docx"
 	_ "github.com/rapatao/md2/internal/converter/epub"
+	_ "github.com/rapatao/md2/internal/converter/odt"
 	_ "github.com/rapatao/md2/internal/converter/pdf"
 	_ "github.com/rapatao/md2/internal/converter/text"
 )
