@@ -1,14 +1,18 @@
 package odt
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/xml"
 	"fmt"
+	"html"
 	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	east "github.com/yuin/goldmark/extension/ast"
+	gmhtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 )
@@ -205,7 +209,16 @@ func linkStart(url string) string {
 }
 
 func unescape(s []byte) []byte {
-	return util.ResolveEntityNames(util.ResolveNumericReferences(util.UnescapePunctuations(s)))
+	if bytes.IndexByte(s, '&') < 0 {
+		return util.UnescapePunctuations(s)
+	}
+	// Goldmark handles backslash escapes and references in a single pass.
+	// Undo only the writer's HTML escaping before escaping the text for XML.
+	var b strings.Builder
+	w := bufio.NewWriterSize(&b, len(s))
+	gmhtml.DefaultWriter.Write(w, s)
+	_ = w.Flush()
+	return []byte(html.UnescapeString(b.String()))
 }
 
 // ODF collapses runs of whitespace. Use its explicit space, tab and break
