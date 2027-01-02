@@ -191,3 +191,17 @@ func TestMarkdown(t *testing.T) {
 		t.Errorf("unexpected table or list structure: %s", content)
 	}
 }
+
+func TestEscapedReferences(t *testing.T) {
+	md := `\&copy; and \&#169; and &#38;copy; vs &copy; and &#169;
+
+[link](https://example.org/?a=1\&copy;=2&amp;b=3)`
+	content := readODT(t, md)["content.xml"]
+	want := `<text:p>&amp;copy; and &amp;#169; and &amp;copy; vs © and ©</text:p>`
+	if !strings.Contains(content, want) {
+		t.Errorf("expected %q in %s", want, content)
+	}
+	if !strings.Contains(content, `xlink:href="https://example.org/?a=1&amp;copy;=2&amp;b=3"`) {
+		t.Errorf("unexpected link destination: %s", content)
+	}
+}
