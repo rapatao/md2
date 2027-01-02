@@ -106,11 +106,14 @@ func renderPureGo(src []byte, srcPath string, w io.Writer) (err error) {
 	// It also strips the leading "/" off absolute destinations before
 	// looking them up (fs.go's localPath), so no single DirFS root can
 	// serve both relative and absolute paths except the filesystem root
-	// itself. Normalize any remaining relative destinations to absolute
-	// first (multi-input merges already did this per-file in merge.Inputs),
-	// then root the FS at "/" so both forms resolve.
+	// itself. Resolve relative destinations against an absolute directory
+	// first, even when the input path itself is relative.
 	if srcPath != "" {
-		src = merge.RewriteRelativeImagePaths(src, filepath.Dir(srcPath))
+		baseDir, err := filepath.Abs(filepath.Dir(srcPath))
+		if err != nil {
+			return err
+		}
+		src = merge.RewriteRelativeImagePaths(src, baseDir)
 		opts = append(opts, gpdf.WithImageFS(http.FS(os.DirFS("/"))))
 	}
 

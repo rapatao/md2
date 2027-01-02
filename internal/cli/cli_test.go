@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"encoding/base64"
+	"image"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -147,47 +149,53 @@ func TestRunMergeMultipleInputs(t *testing.T) {
 // Each merged file's relative image references resolve against its own
 // directory, not the first file's.
 func TestRunMergeResolvesImagesPerFile(t *testing.T) {
-	png, err := base64.StdEncoding.DecodeString(
-		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
-	if err != nil {
+	dir := filepath.Join(t.TempDir(), "My Docs")
+	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	t.Chdir(dir)
+	writeMD(t, "a/doc.md", "![a](fig.png)")
+	writeMD(t, "a/ref.md", "![a][logo]\n\n[logo]: fig.png")
+	writeMD(t, "b/doc.md", "![b](fig.png)")
 
-	dir := t.TempDir()
-	aDir := filepath.Join(dir, "a")
-	bDir := filepath.Join(dir, "b")
-	if err := os.MkdirAll(aDir, 0o755); err != nil {
-		t.Fatal(err)
+	// A same-named file in either the other chapter or the working
+	// directory can hide a bad lookup. Check the actual embedded bytes.
+	writePNG := func(dir string, gray byte) string {
+		t.Helper()
+		img := image.NewGray(image.Rect(0, 0, 1, 1))
+		img.Pix[0] = gray
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "fig.png"), buf.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
 	}
-	if err := os.MkdirAll(bDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(aDir, "fig.png"), png, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(bDir, "fig.png"), png, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	a := filepath.Join(aDir, "doc.md")
-	b := filepath.Join(bDir, "doc.md")
-	if err := os.WriteFile(a, []byte("# A\n\n![a](fig.png)\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(b, []byte("# B\n\n![b](fig.png)\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	imgA := writePNG("a", 0)
+	imgB := writePNG("b", 255)
+	writePNG(".", 128)
 
-	out := filepath.Join(dir, "merged.html")
-	if err := run([]string{"-f", "html", "-o", out, a, b}); err != nil {
-		t.Fatalf("run: %v", err)
-	}
-
-	data := readFile(t, out)
-	if n := bytes.Count(data, []byte("data:image/png;base64,")); n != 2 {
-		t.Errorf("expected both images embedded (2 data URIs), got %d: %q", n, data)
-	}
-	if bytes.Contains(data, []byte(`src="fig.png"`)) {
-		t.Errorf("an image was not resolved and embedded: %q", data)
+	a := filepath.Join(dir, "a", "doc.md")
+	b := filepath.Join(dir, "b", "doc.md")
+	for _, tt := range []struct{ name, first, second string }{
+		{"absolute", a, b},
+		{"relative", "a/doc.md", "b/doc.md"},
+		{"mixed", a, "b/doc.md"},
+		{"reference in first input", "a/ref.md", "b/doc.md"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var out bytes.Buffer
+			if err := Run([]string{"-f", "html", "-stdout", tt.first, tt.second}, "test", nil, &out); err != nil {
+				t.Fatal(err)
+			}
+			i := bytes.Index(out.Bytes(), []byte(imgA))
+			j := bytes.Index(out.Bytes(), []byte(imgB))
+			if i < 0 || j <= i || bytes.Count(out.Bytes(), []byte("data:image/png;base64,")) != 2 {
+				t.Errorf("expected embedded images from a, then b (positions %d, %d)", i, j)
+			}
+		})
 	}
 }
 
