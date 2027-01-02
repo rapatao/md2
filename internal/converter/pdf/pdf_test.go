@@ -112,7 +112,10 @@ func TestRenderPureGoTableFirst(t *testing.T) {
 }
 
 func TestRenderPureGoRelativeImageResolvesAgainstSrcDir(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "My Docs", "chapter")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	png, err := base64.StdEncoding.DecodeString(tiny1x1PNG)
 	if err != nil {
 		t.Fatalf("decode fixture: %v", err)
@@ -124,26 +127,26 @@ func TestRenderPureGoRelativeImageResolvesAgainstSrcDir(t *testing.T) {
 	// Run from outside dir, as md2 would when invoked with a path to a file
 	// elsewhere; only srcPath (not the CWD) should determine image lookup.
 	md := "# Doc\n\n![x](fig.png)\n"
-	var buf bytes.Buffer
-	if err := renderPureGo([]byte(md), filepath.Join(dir, "doc.md"), &buf); err != nil {
-		t.Fatalf("renderPureGo: %v", err)
-	}
-	if !bytes.HasPrefix(buf.Bytes(), []byte("%PDF")) {
-		t.Error("document with relative image did not render to PDF")
-	}
-	// goldmark-pdf logs a missing-image error but still returns a (blank)
-	// PDF, so a bare success check isn't enough; confirm the image actually
-	// got embedded as an XObject.
-	if !bytes.Contains(buf.Bytes(), []byte("/Subtype /Image")) {
-		t.Error("image was not embedded in the PDF")
+	t.Chdir(filepath.Dir(dir))
+	for _, srcPath := range []string{filepath.Join(dir, "doc.md"), filepath.Join(filepath.Base(dir), "doc.md")} {
+		var buf bytes.Buffer
+		if err := renderPureGo([]byte(md), srcPath, &buf); err != nil {
+			t.Fatalf("renderPureGo: %v", err)
+		}
+		if !bytes.HasPrefix(buf.Bytes(), []byte("%PDF")) {
+			t.Error("document with relative image did not render to PDF")
+		}
+		// goldmark-pdf logs a missing-image error but still returns a (blank)
+		// PDF, so a bare success check isn't enough; confirm the image actually
+		// got embedded as an XObject.
+		if !bytes.Contains(buf.Bytes(), []byte("/Subtype /Image")) {
+			t.Errorf("image was not embedded for %q", srcPath)
+		}
 	}
 }
 
 func TestRenderPureGoAbsoluteImageResolves(t *testing.T) {
-	// Simulates the multi-input merge case: merge.Inputs rewrites each
-	// file's relative image references to absolute paths (since the merged
-	// document has no single directory to resolve them against), so the
-	// pure-Go renderer must be able to look those up too.
+	// An explicit absolute image must remain readable after rebasing.
 	dir := t.TempDir()
 	png, err := base64.StdEncoding.DecodeString(tiny1x1PNG)
 	if err != nil {
